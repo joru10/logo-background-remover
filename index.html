@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logo Background Remover</title>
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --border: #e2e8f0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+
+        .app-container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        h1 {
+            margin: 0;
+            color: var(--text);
+            font-size: 2rem;
+        }
+
+        p {
+            color: #64748b;
+        }
+
+        .upload-area {
+            border: 2px dashed var(--border);
+            border-radius: 0.5rem;
+            padding: 3rem;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s;
+            margin-bottom: 2rem;
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary);
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+            padding: 1.5rem;
+            background: #f1f5f9;
+            border-radius: 0.5rem;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        label {
+            font-weight: 500;
+            font-size: 0.875rem;
+        }
+
+        input[type="color"] {
+            width: 100%;
+            height: 40px;
+            border: 1px solid var(--border);
+            border-radius: 0.25rem;
+            cursor: pointer;
+        }
+
+        input[type="range"] {
+            width: 100%;
+        }
+
+        .canvas-container {
+            position: relative;
+            margin: 2rem auto;
+            max-width: 100%;
+            overflow: auto;
+            border: 1px solid var(--border);
+            border-radius: 0.5rem;
+            background-image: linear-gradient(45deg, #e5e7eb 25%, transparent 25%), 
+                              linear-gradient(-45deg, #e5e7eb 25%, transparent 25%), 
+                              linear-gradient(45deg, transparent 75%, #e5e7eb 75%), 
+                              linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+            min-height: 300px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            max-width: 100%;
+            height: auto;
+            cursor: crosshair;
+        }
+
+        .btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-size: 1rem;
+        }
+
+        .btn:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn:disabled {
+            background-color: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        .actions {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+
+        .mode-switch {
+            display: flex;
+            background: #e2e8f0;
+            padding: 4px;
+            border-radius: 0.5rem;
+            gap: 4px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            border: none;
+            background: transparent;
+            padding: 0.5rem;
+            border-radius: 0.375rem;
+            cursor: pointer;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #64748b;
+            transition: all 0.2s;
+        }
+
+        .mode-btn.active {
+            background: white;
+            color: var(--primary);
+            box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+        }
+
+        .btn.secondary {
+            background-color: #94a3b8;
+        }
+        
+        .btn.secondary:hover {
+            background-color: #64748b;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <h1>Logo Background Remover</h1>
+            <p>Upload a PNG, click the background color to remove it.</p>
+        </header>
+
+        <div class="upload-area" id="dropZone">
+            <p>Drag & drop your image here or click to browse</p>
+            <input type="file" id="fileInput" accept="image/png, image/jpeg" style="display: none">
+        </div>
+
+        <div class="controls" id="controls" style="display: none;">
+            <div class="control-group">
+                <label>Tool Mode</label>
+                <div class="mode-switch">
+                    <button id="modeWand" class="mode-btn active">Magic Wand (Connected)</button>
+                    <button id="modeGlobal" class="mode-btn">Global Color</button>
+                </div>
+            </div>
+            <div class="control-group">
+                <label for="tolerance">Tolerance (<span id="toleranceValue">20</span>%)</label>
+                <input type="range" id="tolerance" min="0" max="100" value="20">
+            </div>
+            <div class="control-group" style="flex-direction: row; gap: 1rem; align-items: flex-end;">
+                <button id="undoBtn" class="btn secondary" disabled>Undo</button>
+                <button id="resetBtn" class="btn secondary">Reset</button>
+            </div>
+        </div>
+
+        <div class="canvas-container">
+            <canvas id="canvas"></canvas>
+            <p id="placeholder-text">No image loaded</p>
+        </div>
+
+        <div class="actions">
+            <button id="downloadBtn" class="btn" disabled>Download Transparent PNG</button>
+        </div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const dropZone = document.getElementById('dropZone');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const toleranceSlider = document.getElementById('tolerance');
+        const toleranceValue = document.getElementById('toleranceValue');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const undoBtn = document.getElementById('undoBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const controls = document.getElementById('controls');
+        const placeholderText = document.getElementById('placeholder-text');
+        const modeWand = document.getElementById('modeWand');
+        const modeGlobal = document.getElementById('modeGlobal');
+
+        let originalImageData = null;
+        let history = [];
+        let currentMode = 'wand'; // 'wand' or 'global'
+        let isProcessing = false;
+
+        // Event Listeners
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = 'var(--primary)';
+        });
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.style.borderColor = 'var(--border)';
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = 'var(--border)';
+            if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length) handleFile(e.target.files[0]);
+        });
+
+        toleranceSlider.addEventListener('input', (e) => {
+            toleranceValue.textContent = e.target.value;
+        });
+
+        modeWand.addEventListener('click', () => setMode('wand'));
+        modeGlobal.addEventListener('click', () => setMode('global'));
+
+        undoBtn.addEventListener('click', undo);
+        resetBtn.addEventListener('click', reset);
+
+        canvas.addEventListener('click', async (e) => {
+            if (!originalImageData || isProcessing) return;
+            
+            try {
+                isProcessing = true;
+                document.body.style.cursor = 'wait';
+                
+                // Use setTimeout to allow UI to update cursor before heavy processing
+                await new Promise(resolve => setTimeout(resolve, 10));
+                
+                handleCanvasClick(e);
+            } catch (err) {
+                console.error(err);
+                alert('An error occurred while processing the image: ' + err.message);
+            } finally {
+                isProcessing = false;
+                document.body.style.cursor = 'default';
+            }
+        });
+
+        downloadBtn.addEventListener('click', () => {
+            const link = document.createElement('a');
+            link.download = 'transparent-logo.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        });
+
+        function setMode(mode) {
+            currentMode = mode;
+            modeWand.classList.toggle('active', mode === 'wand');
+            modeGlobal.classList.toggle('active', mode === 'global');
+        }
+
+        function handleFile(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    ctx.drawImage(img, 0, 0);
+                    originalImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    history = [];
+                    updateUndoBtn();
+                    controls.style.display = 'grid';
+                    downloadBtn.disabled = false;
+                    placeholderText.style.display = 'none';
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function saveState() {
+            if (history.length >= 10) history.shift();
+            history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+            updateUndoBtn();
+        }
+
+        function undo() {
+            if (history.length === 0) return;
+            const prevState = history.pop();
+            ctx.putImageData(prevState, 0, 0);
+            updateUndoBtn();
+        }
+
+        function reset() {
+            if (!originalImageData) return;
+            saveState();
+            ctx.putImageData(originalImageData, 0, 0);
+        }
+
+        function updateUndoBtn() {
+            undoBtn.disabled = history.length === 0;
+        }
+
+        function handleCanvasClick(e) {
+            saveState();
+
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            
+            let x = Math.floor((e.clientX - rect.left) * scaleX);
+            let y = Math.floor((e.clientY - rect.top) * scaleY);
+
+            // Clamp coordinates
+            x = Math.max(0, Math.min(x, canvas.width - 1));
+            y = Math.max(0, Math.min(y, canvas.height - 1));
+            
+            const tolerance = parseInt(toleranceSlider.value);
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            
+            if (currentMode === 'wand') {
+                floodFill(imageData, x, y, tolerance);
+            } else {
+                globalRemove(imageData, x, y, tolerance);
+            }
+            
+            ctx.putImageData(imageData, 0, 0);
+        }
+
+        function globalRemove(imageData, x, y, tolerance) {
+            const data = imageData.data;
+            const w = imageData.width;
+            const targetIdx = (y * w + x) * 4;
+            const targetR = data[targetIdx];
+            const targetG = data[targetIdx + 1];
+            const targetB = data[targetIdx + 2];
+            const targetA = data[targetIdx + 3];
+
+            if (targetA === 0) return; 
+
+            // Pre-calculate squared tolerance for faster comparison
+            // Max distance is sqrt(3 * 255^2) approx 441.67
+            // tolerance 0-100 maps to distance 0-441.67
+            const maxDist = 441.67;
+            const distThreshold = (tolerance / 100) * maxDist;
+            const distThresholdSq = distThreshold * distThreshold;
+
+            for (let i = 0; i < data.length; i += 4) {
+                if (data[i + 3] === 0) continue;
+
+                const r = data[i], g = data[i+1], b = data[i+2];
+                const distSq = (r - targetR)**2 + (g - targetG)**2 + (b - targetB)**2;
+
+                if (distSq <= distThresholdSq) {
+                    data[i + 3] = 0;
+                }
+            }
+        }
+
+        function floodFill(imageData, startX, startY, tolerance) {
+            const data = imageData.data;
+            const width = imageData.width;
+            const height = imageData.height;
+            const stack = [[startX, startY]];
+            
+            const startIdx = (startY * width + startX) * 4;
+            const targetR = data[startIdx];
+            const targetG = data[startIdx + 1];
+            const targetB = data[startIdx + 2];
+            const targetA = data[startIdx + 3];
+
+            if (targetA === 0) return;
+
+            const maxDist = 441.67;
+            const distThreshold = (tolerance / 100) * maxDist;
+            const distThresholdSq = distThreshold * distThreshold;
+
+            const visited = new Uint8Array(width * height);
+
+            while (stack.length) {
+                const [x, y] = stack.pop();
+                const idx = y * width + x;
+
+                if (visited[idx]) continue;
+                
+                // Check match
+                const pixelIdx = idx * 4;
+                if (data[pixelIdx + 3] === 0) {
+                    visited[idx] = 1;
+                    continue;
+                }
+
+                const r = data[pixelIdx];
+                const g = data[pixelIdx + 1];
+                const b = data[pixelIdx + 2];
+                const distSq = (r - targetR)**2 + (g - targetG)**2 + (b - targetB)**2;
+
+                if (distSq <= distThresholdSq) {
+                    data[pixelIdx + 3] = 0;
+                    visited[idx] = 1;
+
+                    if (x > 0 && !visited[y * width + (x - 1)]) stack.push([x - 1, y]);
+                    if (x < width - 1 && !visited[y * width + (x + 1)]) stack.push([x + 1, y]);
+                    if (y > 0 && !visited[(y - 1) * width + x]) stack.push([x, y - 1]);
+                    if (y < height - 1 && !visited[(y + 1) * width + x]) stack.push([x, y + 1]);
+                }
+            }
+        }
+    </script>
+</body>
+</html>
